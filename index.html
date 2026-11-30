@@ -191,6 +191,18 @@
     .formgrid { grid-template-columns:1fr; }
     .detailinner { grid-template-columns:1fr; }
   }
+  /* --- Sezioni trascinabili della Panoramica --- */
+  .dash-block{ position:relative; margin-bottom:18px; }
+  .dash-block:last-child{ margin-bottom:0; }
+  .drag-handle{ display:flex; align-items:center; gap:8px; font-size:11px; color:var(--muted); cursor:grab; user-select:none; padding:2px 2px 6px; }
+  .drag-handle:active{ cursor:grabbing; }
+  .dh-grip{ font-size:15px; line-height:1; letter-spacing:-3px; }
+  .dh-name{ text-transform:uppercase; letter-spacing:.05em; font-weight:700; }
+  .dh-actions{ margin-left:auto; display:flex; gap:4px; }
+  .dh-actions button{ border:1px solid var(--border); background:var(--surface-1); color:var(--text); border-radius:6px; min-width:24px; height:22px; cursor:pointer; line-height:1; font-size:10px; padding:0; }
+  .dh-actions button:hover{ background:color-mix(in srgb,var(--series-1) 14%,transparent); }
+  .dash-block.dragging{ opacity:.45; }
+  .dash-block.drop-target{ outline:2px dashed var(--series-1); outline-offset:4px; border-radius:14px; }
 </style>
 </head>
 <body>
@@ -227,47 +239,78 @@
       <button class="btn sm primary" id="seedBtn" style="margin-left:8px">Carica dati di esempio</button>
       <span style="color:var(--muted);margin-left:8px">oppure crea la prima commessa con "＋ Nuova commessa", o importa un file JSON.</span>
     </div>
-    <div class="kpis" id="kpis"></div>
-
-    <div class="filters">
-      <div class="fgroup grow"><label for="search">Cerca</label><input type="text" id="search" placeholder="Commessa o cliente…"></div>
-      <div class="fgroup"><label for="fStato">Stato</label><select id="fStato"><option value="">Tutti</option></select></div>
-      <div class="fgroup"><label for="fCliente">Cliente</label><select id="fCliente"><option value="">Tutti</option></select></div>
-      <div class="fgroup"><label for="fSogg">Contraente</label><select id="fSogg"><option value="">Tutti</option></select></div>
-      <div class="fgroup"><label for="fRisorsa">Risorsa</label><select id="fRisorsa"><option value="">Tutte</option></select></div>
-      <div class="fgroup"><label for="fRischio">Vista</label><select id="fRischio">
-        <option value="">Tutte le commesse</option><option value="risk">Solo a rischio</option><option value="open">Solo in corso</option>
-      </select></div>
+    <div id="dashBar" style="display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:11.5px;color:var(--muted)">
+      <span>↕ Trascina le sezioni dalla maniglia (o usa ▲▼) per disporle come preferisci. La disposizione resta salvata su questo dispositivo.</span>
+      <button class="btn sm" id="dashReset" style="margin-left:auto">Ripristina disposizione</button>
     </div>
 
-    <div class="charts">
+    <div id="dashBlocks">
+
+    <section class="dash-block" data-block="kpis">
+      <div class="drag-handle" draggable="true" title="Trascina per riordinare"><span class="dh-grip">⠿</span><span class="dh-name">Schede riepilogo</span><span class="dh-actions"><button type="button" class="dh-up" title="Sposta su">▲</button><button type="button" class="dh-down" title="Sposta giù">▼</button></span></div>
+      <div class="kpis" id="kpis"></div>
+    </section>
+
+    <section class="dash-block" data-block="filters">
+      <div class="drag-handle" draggable="true" title="Trascina per riordinare"><span class="dh-grip">⠿</span><span class="dh-name">Filtri</span><span class="dh-actions"><button type="button" class="dh-up" title="Sposta su">▲</button><button type="button" class="dh-down" title="Sposta giù">▼</button></span></div>
+      <div class="filters">
+        <div class="fgroup grow"><label for="search">Cerca</label><input type="text" id="search" placeholder="Commessa o cliente…"></div>
+        <div class="fgroup"><label for="fStato">Stato</label><select id="fStato"><option value="">Tutti</option></select></div>
+        <div class="fgroup"><label for="fCliente">Cliente</label><select id="fCliente"><option value="">Tutti</option></select></div>
+        <div class="fgroup"><label for="fSogg">Contraente</label><select id="fSogg"><option value="">Tutti</option></select></div>
+        <div class="fgroup"><label for="fRisorsa">Risorsa</label><select id="fRisorsa"><option value="">Tutte</option></select></div>
+        <div class="fgroup"><label for="fRischio">Vista</label><select id="fRischio">
+          <option value="">Tutte le commesse</option><option value="risk">Solo a rischio</option><option value="open">Solo in corso</option>
+        </select></div>
+      </div>
+    </section>
+
+    <section class="dash-block" data-block="chMargine">
+      <div class="drag-handle" draggable="true" title="Trascina per riordinare"><span class="dh-grip">⠿</span><span class="dh-name">Grafico · Marginalità</span><span class="dh-actions"><button type="button" class="dh-up" title="Sposta su">▲</button><button type="button" class="dh-down" title="Sposta giù">▼</button></span></div>
       <div class="panel"><h3>Marginalità per commessa</h3><div class="psub">Margine € (ricavi − costo timesheet) e margine %. Colore = salute del margine.</div><div id="chartMargin"></div></div>
+    </section>
+
+    <section class="dash-block" data-block="chOre">
+      <div class="drag-handle" draggable="true" title="Trascina per riordinare"><span class="dh-grip">⠿</span><span class="dh-name">Grafico · Ore previste vs realizzate</span><span class="dh-actions"><button type="button" class="dh-up" title="Sposta su">▲</button><button type="button" class="dh-down" title="Sposta giù">▼</button></span></div>
       <div class="panel"><h3>Ore previste vs realizzate</h3><div class="psub">Ore a budget vs consuntivo timesheet.</div>
         <div class="legend"><span><span class="dot" style="background:var(--series-1)"></span>Previste</span><span><span class="dot" style="background:var(--series-2)"></span>Realizzate</span></div>
         <div id="chartHours"></div></div>
-      <div class="panel"><h3>Carico risorse</h3><div class="psub">Ore realizzate a timesheet per risorsa, sulle commesse filtrate.</div><div id="chartRes"></div></div>
-      <div class="panel"><h3>Prossime scadenze</h3><div class="psub">Milestone, consegne, visite e fatturazioni in arrivo (prossimi 60 giorni).</div><div id="chartDeadlines"></div></div>
-    </div>
+    </section>
 
-    <div class="tablewrap">
-      <div class="tablehead"><h3>Elenco commesse <span id="rowCount" style="color:var(--muted);font-weight:500"></span></h3><span id="archSuggest" style="margin-left:auto;font-size:12px;color:var(--muted)"></span></div>
-      <div style="overflow-x:auto">
-        <table id="tbl">
-          <thead><tr>
-            <th class="sortable" data-sort="nome">Commessa <span class="arrow"></span></th>
-            <th class="sortable" data-sort="stato">Stato <span class="arrow"></span></th>
-            <th class="sortable" data-sort="scadenza">Scadenza <span class="arrow"></span></th>
-            <th class="num sortable" data-sort="importo">Importo <span class="arrow"></span></th>
-            <th class="num sortable" data-sort="avanzamento">Avanz. ore <span class="arrow"></span></th>
-            <th class="num sortable" data-sort="ore">Ore P/R <span class="arrow"></span></th>
-            <th class="num sortable" data-sort="incassato">Incassato <span class="arrow"></span></th>
-            <th class="num sortable" data-sort="margineEuro">Margine € <span class="arrow"></span></th>
-            <th class="num sortable" data-sort="marginePct">Margine % <span class="arrow"></span></th>
-            <th></th>
-          </tr></thead>
-          <tbody id="tbody"></tbody>
-        </table>
+    <section class="dash-block" data-block="chRisorse">
+      <div class="drag-handle" draggable="true" title="Trascina per riordinare"><span class="dh-grip">⠿</span><span class="dh-name">Grafico · Carico risorse</span><span class="dh-actions"><button type="button" class="dh-up" title="Sposta su">▲</button><button type="button" class="dh-down" title="Sposta giù">▼</button></span></div>
+      <div class="panel"><h3>Carico risorse</h3><div class="psub">Ore realizzate a timesheet per risorsa, sulle commesse filtrate.</div><div id="chartRes"></div></div>
+    </section>
+
+    <section class="dash-block" data-block="chScadenze">
+      <div class="drag-handle" draggable="true" title="Trascina per riordinare"><span class="dh-grip">⠿</span><span class="dh-name">Grafico · Prossime scadenze</span><span class="dh-actions"><button type="button" class="dh-up" title="Sposta su">▲</button><button type="button" class="dh-down" title="Sposta giù">▼</button></span></div>
+      <div class="panel"><h3>Prossime scadenze</h3><div class="psub">Milestone, consegne, visite e fatturazioni in arrivo (prossimi 60 giorni).</div><div id="chartDeadlines"></div></div>
+    </section>
+
+    <section class="dash-block" data-block="tabella">
+      <div class="drag-handle" draggable="true" title="Trascina per riordinare"><span class="dh-grip">⠿</span><span class="dh-name">Elenco commesse</span><span class="dh-actions"><button type="button" class="dh-up" title="Sposta su">▲</button><button type="button" class="dh-down" title="Sposta giù">▼</button></span></div>
+      <div class="tablewrap">
+        <div class="tablehead"><h3>Elenco commesse <span id="rowCount" style="color:var(--muted);font-weight:500"></span></h3><span id="archSuggest" style="margin-left:auto;font-size:12px;color:var(--muted)"></span></div>
+        <div style="overflow-x:auto">
+          <table id="tbl">
+            <thead><tr>
+              <th class="sortable" data-sort="nome">Commessa <span class="arrow"></span></th>
+              <th class="sortable" data-sort="stato">Stato <span class="arrow"></span></th>
+              <th class="sortable" data-sort="scadenza">Scadenza <span class="arrow"></span></th>
+              <th class="num sortable" data-sort="importo">Importo <span class="arrow"></span></th>
+              <th class="num sortable" data-sort="avanzamento">Avanz. ore <span class="arrow"></span></th>
+              <th class="num sortable" data-sort="ore">Ore P/R <span class="arrow"></span></th>
+              <th class="num sortable" data-sort="incassato">Incassato <span class="arrow"></span></th>
+              <th class="num sortable" data-sort="margineEuro">Margine € <span class="arrow"></span></th>
+              <th class="num sortable" data-sort="marginePct">Margine % <span class="arrow"></span></th>
+              <th></th>
+            </tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
       </div>
+    </section>
+
     </div>
   </section>
 
@@ -2122,6 +2165,30 @@ async function applyCalImport(){
   renderTimesheet(); renderAll();
   notify("Ore importate dal calendario e aggiunte al timesheet.", false);
 }
+
+/* ============================================================
+   DISPOSIZIONE SEZIONI PANORAMICA — trascinamento + salvataggio locale
+   ============================================================ */
+(function(){
+  const container=document.getElementById("dashBlocks");
+  if(!container) return;
+  const KEY="dashOrder.v2";
+  const DEFAULT=["kpis","filters","chMargine","chOre","chRisorse","chScadenze","tabella"];
+  const blocks=()=>[...container.querySelectorAll(":scope > .dash-block")];
+  const blockByName=(n)=>container.querySelector(':scope > .dash-block[data-block="'+n+'"]');
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(blocks().map(b=>b.dataset.block))); }catch(e){} }
+  function applyOrder(order){ if(!Array.isArray(order)) return; order.forEach(n=>{ const el=blockByName(n); if(el) container.appendChild(el); }); }
+  function applySaved(){ let ord=null; try{ ord=JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){} applyOrder(ord); }
+  let dragged=null;
+  container.addEventListener("dragstart",e=>{ const h=e.target.closest(".drag-handle"); if(!h){ e.preventDefault&&e.preventDefault(); return; } dragged=h.closest(".dash-block"); if(dragged) dragged.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; try{ e.dataTransfer.setData("text/plain","block"); }catch(_){}});
+  container.addEventListener("dragover",e=>{ if(!dragged) return; e.preventDefault(); e.dataTransfer.dropEffect="move"; const after=getAfter(e.clientY); if(after==null){ if(container.lastElementChild!==dragged) container.appendChild(dragged); } else if(after!==dragged){ container.insertBefore(dragged, after); } });
+  container.addEventListener("drop",e=>{ if(dragged) e.preventDefault(); });
+  container.addEventListener("dragend",()=>{ if(dragged){ dragged.classList.remove("dragging"); dragged=null; save(); } });
+  function getAfter(y){ const els=blocks().filter(b=>b!==dragged); let closest=null, closestOff=-Infinity; for(const el of els){ const r=el.getBoundingClientRect(); const off=y-(r.top+r.height/2); if(off<0 && off>closestOff){ closestOff=off; closest=el; } } return closest; }
+  container.addEventListener("click",e=>{ const up=e.target.closest(".dh-up"), dn=e.target.closest(".dh-down"); if(!up&&!dn) return; const b=e.target.closest(".dash-block"); if(!b) return; if(up){ const p=b.previousElementSibling; if(p&&p.classList.contains("dash-block")) container.insertBefore(b,p); } else { const n=b.nextElementSibling; if(n&&n.classList.contains("dash-block")) container.insertBefore(n,b); } save(); b.scrollIntoView({block:"nearest",behavior:"smooth"}); });
+  const rb=document.getElementById("dashReset"); if(rb) rb.addEventListener("click",()=>{ try{ localStorage.removeItem(KEY); }catch(e){} applyOrder(DEFAULT); });
+  applySaved();
+})();
 
 /* INIT */
 boot();
