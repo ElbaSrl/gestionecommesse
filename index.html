@@ -203,6 +203,8 @@
   .dh-actions button:hover{ background:color-mix(in srgb,var(--series-1) 14%,transparent); }
   .dash-block.dragging{ opacity:.45; }
   .dash-block.drop-target{ outline:2px dashed var(--series-1); outline-offset:4px; border-radius:14px; }
+  .mini-sc.clickable-sc{ cursor:pointer; border-radius:8px; transition:background .12s; }
+  .mini-sc.clickable-sc:hover{ background:color-mix(in srgb, var(--series-1) 9%, transparent); }
 </style>
 </head>
 <body>
@@ -1071,7 +1073,7 @@ function renderChartDeadlines(){
     const gg=daysTo(d.data), col=gg<=7?levelColor("critical"):gg<=21?levelColor("warning"):"var(--muted)";
     const ti=TIPI[d.tipo]||TIPI.intermedia;
     const amt = d.tipo==="fatturazione" ? ` · ${euro(d.importo)}` : "";
-    return `<div class="mini-sc">
+    return `<div class="mini-sc clickable-sc" data-open-comm="${d.commessaId}" title="Apri la commessa per modificarla">
       <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%">
         <span class="tipo-badge" style="background:color-mix(in srgb, ${tipoColor(d.tipo)} 15%, transparent);color:${tipoColor(d.tipo)}">${ti.icon} ${ti.label}</span>
         <span style="margin-left:6px">${escapeHtml(d.descrizione||d.commessaNome)}</span>
@@ -1080,6 +1082,7 @@ function renderChartDeadlines(){
       <span style="color:${col};font-weight:600;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap">${gg===0?"oggi":"tra "+gg+" gg"}<div style="font-size:11px;color:var(--muted)">${fmtDate(d.data)}</div></span>
     </div>`;
   }).join("");
+  el.onclick=(e)=>{ const row=e.target.closest("[data-open-comm]"); if(!row) return; const id=row.getAttribute("data-open-comm"); if(id && commById(id)) openModal(id); };
 }
 
 function renderTable(data){
@@ -1098,7 +1101,7 @@ function rowHtml(c){
       <td class="num">${h1(r.alloc)}h</td><td class="num" style="color:${ov?levelColor('serious'):'inherit'}">${h1(r.real)}h</td>
       <td class="num" style="color:var(--muted)">€${rr.costo||0}/h</td><td class="num">${euro(cost)}</td></tr>`; }).join("");
   const scList=(c.scadenze||[]).slice().sort((a,b)=>a.data<b.data?-1:1).map(s=>{ const ti=TIPI[s.tipo]||TIPI.intermedia;
-    const extra=s.tipo==="fatturazione"?` · ${euro(s.importo)} · ${fattStatus(s).label}`:(s.completata?" · fatta":"");
+    const extra=s.tipo==="fatturazione"?` · ${euro(s.importo)} · ${fattStatus(s).label}`:(s.completata?(" · fatta"+(s.dataCompletamento?" il "+fmtDayShort(s.dataCompletamento):"")):"");
     return `<div class="mini-sc"><span><span class="tipo-badge" style="background:color-mix(in srgb, ${tipoColor(s.tipo)} 15%, transparent);color:${tipoColor(s.tipo)}">${ti.icon} ${ti.label}</span> <span style="margin-left:4px">${escapeHtml(s.descrizione||"")}</span></span><span style="color:var(--muted);white-space:nowrap">${fmtDayShort(s.data)}${extra}</span></div>`; }).join("") || `<div class="psub" style="color:var(--muted)">Nessuna scadenza</div>`;
   return `
   <tr class="main" data-id="${c.id}">
@@ -1334,7 +1337,7 @@ document.getElementById("billBody").addEventListener("change",e=>{
 document.getElementById("scBody").addEventListener("change",e=>{
   const chk=e.target.closest("input[data-sc]"); if(!chk) return;
   const c=commById(chk.dataset.comm); const s=(c.scadenze||[]).find(x=>x.id===chk.dataset.sc); if(!s) return;
-  s.completata=chk.checked; dbScUpdate(s.id,{completata:s.completata}); renderBilling(); renderChartDeadlines();
+  s.completata=chk.checked; if(s.completata){ if(!s.dataCompletamento) s.dataCompletamento=todayISO; } else { s.dataCompletamento=""; } dbScUpdate(s.id,{completata:s.completata,data_completamento:s.dataCompletamento||null}); renderBilling(); renderChartDeadlines();
 });
 document.getElementById("fBillCommessa").addEventListener("change",renderBilling);
 document.getElementById("fBillStato").addEventListener("change",renderBilling);
@@ -1421,7 +1424,7 @@ document.getElementById("fileInput").addEventListener("change",e=>{
   }catch(err){ alert("Impossibile leggere il file: "+err.message); } };
   rd.readAsText(file); e.target.value="";
 });
-function normCommessa(c){ return { id:c.id||uid("c"), nome:c.nome||"Senza nome", cliente:c.cliente||"", soggettoContraente:c.soggettoContraente||"", programmaFinanziamento:c.programmaFinanziamento||"", note:c.note||"", stato:c.stato||"In corso", inizio:c.inizio||"", scadenza:c.scadenza||"", importo:+c.importo||0, orePreviste:+c.orePreviste||0, allocazioni:(c.allocazioni||[]).map(a=>({risorsaId:a.risorsaId,alloc:+a.alloc||0})), scadenze:(c.scadenze||[]).map(s=>({id:s.id||uid("s"),tipo:s.tipo||"intermedia",data:s.data||"",descrizione:s.descrizione||"",completata:!!s.completata,importo:+s.importo||0,emessa:!!s.emessa,dataEmissione:s.dataEmissione||"",incassata:!!s.incassata,dataIncasso:s.dataIncasso||""})) }; }
+function normCommessa(c){ return { id:c.id||uid("c"), nome:c.nome||"Senza nome", cliente:c.cliente||"", soggettoContraente:c.soggettoContraente||"", programmaFinanziamento:c.programmaFinanziamento||"", note:c.note||"", stato:c.stato||"In corso", inizio:c.inizio||"", scadenza:c.scadenza||"", importo:+c.importo||0, orePreviste:+c.orePreviste||0, allocazioni:(c.allocazioni||[]).map(a=>({risorsaId:a.risorsaId,alloc:+a.alloc||0})), scadenze:(c.scadenze||[]).map(s=>({id:s.id||uid("s"),tipo:s.tipo||"intermedia",data:s.data||"",descrizione:s.descrizione||"",completata:!!s.completata,dataCompletamento:s.dataCompletamento||"",importo:+s.importo||0,emessa:!!s.emessa,dataEmissione:s.dataEmissione||"",incassata:!!s.incassata,dataIncasso:s.dataIncasso||""})) }; }
 function migrateOld(arr){ // vecchio formato: array di commesse con risorse{nome,ruolo,alloc,real,costo}
   const anag={}; const ts=[]; let ci=0;
   const newComm=arr.map(c=>{ const alloc=(c.risorse||[]).map(r=>{ const key=r.nome+"|"+(r.ruolo||""); if(!anag[key]) anag[key]={id:"r"+(Object.keys(anag).length+1),nome:r.nome,ruolo:r.ruolo||"",costo:+r.costo||0}; const rid=anag[key].id;
@@ -1573,8 +1576,15 @@ function addScRow(s){ s=s||{tipo:"intermedia"};
         <div class="flagline"><label class="flagline" style="text-transform:none;font-size:12px;color:var(--text-secondary)"><input type="checkbox" class="s-emessa" ${s.emessa?"checked":""}> Emessa</label>
         <label class="flagline" style="text-transform:none;font-size:12px;color:var(--text-secondary)"><input type="checkbox" class="s-incassata" ${s.incassata?"checked":""}> Incassata</label></div>
       </div>
+      <div class="field"><label>Data emissione</label><input type="date" class="s-dataem" value="${s.dataEmissione||""}"></div>
+      <div class="field"><label>Data incasso</label><input type="date" class="s-datainc" value="${s.dataIncasso||""}"></div>
+      <div class="field" style="grid-column:1 / -1"><span class="hint" style="color:var(--muted)">Se spunti Emessa/Incassata e lasci la data vuota, viene messa la data di oggi. Le date già inserite non vengono modificate.</span></div>
     </div>
-    <div class="field s-compl-wrap" style="${s.tipo==="fatturazione"?"display:none":""}"><label class="flagline" style="text-transform:none;font-size:12px;color:var(--text-secondary)"><input type="checkbox" class="s-compl" ${s.completata?"checked":""}> Completata</label></div>`;
+    <div class="field s-compl-wrap" style="${s.tipo==="fatturazione"?"display:none":""}">
+      <label class="flagline" style="text-transform:none;font-size:12px;color:var(--text-secondary)"><input type="checkbox" class="s-compl" ${s.completata?"checked":""}> Completata</label>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:4px"><label style="font-size:11px;color:var(--muted);min-width:auto">Data completamento</label><input type="date" class="s-datacompl" value="${s.dataCompletamento||""}"></div>
+      <span class="hint" style="color:var(--muted)">Se spunti Completata e lasci la data vuota, viene messa la data di oggi.</span>
+    </div>`;
   const tipoSel=div.querySelector(".s-tipo");
   tipoSel.addEventListener("change",()=>{ const isF=tipoSel.value==="fatturazione"; div.classList.toggle("is-fatt",isF); div.querySelector(".s-compl-wrap").style.display=isF?"none":""; });
   div.querySelector(".del-x").addEventListener("click",()=>div.remove());
@@ -1585,8 +1595,9 @@ function readSc(){
     const tipo=r.querySelector(".s-tipo").value;
     const base={ id:r.dataset.id||uuidv4(), tipo, data:r.querySelector(".s-data").value, descrizione:r.querySelector(".s-desc").value.trim() };
     if(tipo==="fatturazione"){ const em=r.querySelector(".s-emessa").checked, inc=r.querySelector(".s-incassata").checked;
-      return { ...base, importo:+r.querySelector(".s-importo").value||0, emessa:em||inc, dataEmissione:(em||inc)?todayISO:"", incassata:inc, dataIncasso:inc?todayISO:"", completata:inc }; }
-    return { ...base, completata:r.querySelector(".s-compl").checked };
+      const emManual=r.querySelector(".s-dataem").value, incManual=r.querySelector(".s-datainc").value; const emessa=em||inc;
+      return { ...base, importo:+r.querySelector(".s-importo").value||0, emessa, dataEmissione: emessa?(emManual||todayISO):"", incassata:inc, dataIncasso: inc?(incManual||todayISO):"", completata:inc }; }
+    return { ...base, completata:r.querySelector(".s-compl").checked, dataCompletamento: r.querySelector(".s-compl").checked ? (r.querySelector(".s-datacompl")?.value||todayISO) : "" };
   }).filter(s=>s.data||s.descrizione||s.importo);
 }
 function recalcLive(){
@@ -1781,7 +1792,7 @@ async function loadFromDB(){
   timesheet=T.map(t=>({id:t.id,risorsaId:t.risorsa_id,commessaId:t.commessa_id,data:t.data,ore:+t.ore||0}));
   const allocBy={},scBy={};
   A.forEach(a=>{(allocBy[a.commessa_id]=allocBy[a.commessa_id]||[]).push({id:a.id,risorsaId:a.risorsa_id,alloc:+a.alloc||0});});
-  S.forEach(s=>{(scBy[s.commessa_id]=scBy[s.commessa_id]||[]).push({id:s.id,tipo:s.tipo,data:s.data||'',descrizione:s.descrizione||'',completata:!!s.completata,importo:+s.importo||0,emessa:!!s.emessa,dataEmissione:s.data_emissione||'',incassata:!!s.incassata,dataIncasso:s.data_incasso||''});});
+  S.forEach(s=>{(scBy[s.commessa_id]=scBy[s.commessa_id]||[]).push({id:s.id,tipo:s.tipo,data:s.data||'',descrizione:s.descrizione||'',completata:!!s.completata,dataCompletamento:s.data_completamento||'',importo:+s.importo||0,emessa:!!s.emessa,dataEmissione:s.data_emissione||'',incassata:!!s.incassata,dataIncasso:s.data_incasso||''});});
   commesse=C.map(c=>({id:c.id,nome:c.nome,cliente:c.cliente||'',soggettoContraente:c.soggetto_contraente||'',programmaFinanziamento:c.programma_finanziamento||'',note:c.note||'',referenteNome:c.referente_nome||'',referenteContatto:c.referente_contatto||'',stato:c.stato||'In corso',inizio:c.inizio||'',scadenza:c.scadenza||'',importo:+c.importo||0,orePreviste:+c.ore_previste||0,archiviata:!!c.archiviata,allocazioni:allocBy[c.id]||[],scadenze:scBy[c.id]||[]}));
 }
 async function dbReloadRender(){ await loadFromDB(); refreshFilterOptions(); renderAll();
@@ -1803,7 +1814,7 @@ function setTsStatus(err){ const el=document.getElementById("tsStatus"); if(!el)
 async function dbTsDelete(resId,commId,day){ if(!sbc)return; const {error}=await sbc.from('timesheet').delete().match({risorsa_id:resId,commessa_id:commId,data:day}); if(error) notify("Errore: "+error.message, true); else gcalDeleteTimesheetEvent(resId,commId,day); }
 async function dbScUpdate(id,patch){ if(!sbc)return; const {error}=await sbc.from('scadenze').update(patch).eq('id',id); if(error) notify("Modifica non salvata: "+error.message, true); }
 function notify(msg,isErr){ const t=document.getElementById("toast"); if(!t)return; t.textContent=msg; t.style.background=isErr?levelColor("critical"):levelColor("good"); t.style.opacity="1"; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.style.opacity="0"; }, isErr?7000:3500); }
-function scToRow(cid,s){ const row={commessa_id:cid,tipo:s.tipo,data:s.data||null,descrizione:s.descrizione||'',completata:!!s.completata,importo:s.importo||0,emessa:!!s.emessa,data_emissione:s.dataEmissione||null,incassata:!!s.incassata,data_incasso:s.dataIncasso||null}; if(s.id) row.id=s.id; return row; }
+function scToRow(cid,s){ const row={commessa_id:cid,tipo:s.tipo,data:s.data||null,descrizione:s.descrizione||'',completata:!!s.completata,data_completamento:s.dataCompletamento||null,importo:s.importo||0,emessa:!!s.emessa,data_emissione:s.dataEmissione||null,incassata:!!s.incassata,data_incasso:s.dataIncasso||null}; if(s.id) row.id=s.id; return row; }
 async function dbInsertCommessa(c){
   const {data,error}=await sbc.from('commesse').insert({nome:c.nome,cliente:c.cliente||'',soggetto_contraente:c.soggettoContraente||'',programma_finanziamento:c.programmaFinanziamento||'',note:c.note||'',referente_nome:c.referenteNome||'',referente_contatto:c.referenteContatto||'',stato:c.stato||'In corso',inizio:c.inizio||null,scadenza:c.scadenza||null,importo:c.importo||0,ore_previste:c.orePreviste||0}).select('id').single();
   if(error){ alert("Errore salvataggio: "+error.message); return null; }
